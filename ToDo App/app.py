@@ -1,4 +1,4 @@
-from flask import Flask, render_template, request, redirect
+from flask import Flask, render_template, request, redirect, abort
 from flask_sqlalchemy import SQLAlchemy
 from datetime import datetime
 
@@ -22,14 +22,22 @@ with app.app_context():
     db.create_all()
 
 
+def fields():
+    title = request.form.get("title", "").strip()
+    desc = request.form.get("desc", "").strip()
+    if not title or len(title) > 200 or len(desc) > 1000:
+        abort(400, "Enter a title up to 200 characters and a description up to 1000.")
+    return title, desc
+
+
 @app.route('/', methods=['GET', 'POST'])
 def create():
     if request.method == 'POST':
-        title = request.form['title']
-        desc = request.form['desc']
+        title, desc = fields()
         todo = ToDo(title=title, desc=desc)
         db.session.add(todo)
         db.session.commit()
+        return redirect('/')
     allToDo = ToDo.query.all()
     return(render_template('todo.html', allToDo=allToDo))
 
@@ -37,25 +45,24 @@ def create():
 @app.route('/update/<int:sno>', methods=['GET', 'POST'])
 def update(sno):
     if request.method == 'POST':
-        title = request.form['title']
-        desc = request.form['desc']
-        todo = ToDo.query.filter_by(sno=sno).first()
+        title, desc = fields()
+        todo = ToDo.query.get_or_404(sno)
         todo.title = title
         todo.desc = desc
         db.session.add(todo)
         db.session.commit()
         return(redirect('/'))
-    todo = ToDo.query.filter_by(sno=sno).first()
+    todo = ToDo.query.get_or_404(sno)
     return(render_template('update.html', todo=todo))
 
 
-@app.route('/delete/<int:sno>')
+@app.route('/delete/<int:sno>', methods=['POST'])
 def delete(sno):
-    todo = ToDo.query.filter_by(sno=sno).first()
+    todo = ToDo.query.get_or_404(sno)
     db.session.delete(todo)
     db.session.commit()
     return(redirect('/'))
 
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    app.run()
